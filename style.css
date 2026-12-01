@@ -1,0 +1,186 @@
+/* Connect Four styles. Colours are CSS variables in :root — --c1 / --c2 are the two players' disc colours and are changed by the colour picker in JavaScript. */
+
+/* Design tokens. --step = size of one board square (shrinks on phones); --d = disc size; --board = the blue frame colour. */
+:root {
+  --step: min(calc((100vw - 40px) / 7.4), 78px);   /* size of one board square */
+  --d: calc(var(--step) * 0.84);                  /* disc diameter */
+  --pad: calc(var(--step) * 0.14);                /* board frame padding */
+  --board: #2457e6;
+  --board-dark: #14369f;
+  --bg: #0b1220;
+  --card: #131c31;
+  --line: #24304d;
+  --text: #e8eefc;
+  --muted: #93a0bd;
+  --accent: #4f8cff;
+  --c1: #e63946;
+  --c2: #ffd23f;
+}
+/* Reset: padding/borders count inside element widths (easier sizing); hide the grey flash when tapping on iOS/Android. */
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+/* Same colour as the page so overscroll / bounce areas on phones match. */
+html { background: var(--bg); }
+/* Page base: dark gradient background, safe-area padding for phone notches, and no double-tap zoom so taps act like game buttons. */
+body {
+  margin: 0; -webkit-text-size-adjust: 100%; text-size-adjust: 100%;
+  padding: 20px 16px calc(28px + env(safe-area-inset-bottom));
+  min-height: 100vh; min-height: 100dvh;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color: var(--text);
+  background:
+    radial-gradient(1200px 600px at 50% -10%, #1b2a55 0%, transparent 60%),
+    linear-gradient(180deg, #0b1220, #0e1730);
+  touch-action: manipulation;
+}
+/* Page title area. */
+header { text-align: center; margin-bottom: 18px; }
+h1 {
+  margin: 0; font-size: clamp(1.8rem, 6vw, 2.6rem); letter-spacing: .5px;
+  background: linear-gradient(90deg, var(--c1), var(--c2));
+  -webkit-background-clip: text; background-clip: text; color: transparent;
+}
+.sub { margin: 4px 0 0; color: var(--muted); font-size: .95rem; }
+
+/* ---------- layout ---------- */
+/* Page layout. On phones everything stacks in one column (grid areas); the @media block below puts panels side by side on wide screens. */
+.app {
+  display: grid; gap: 16px; width: 100%; max-width: 1000px; margin: 0 auto;
+  grid-template-areas: "controls" "play" "colors" "score";
+  justify-items: center;
+}
+.controls { grid-area: controls; } .play { grid-area: play; }
+.colors { grid-area: colors; } .score { grid-area: score; }
+/* Card-style container used for settings, colours and scoreboard. */
+.panel {
+  width: 100%; max-width: 520px; background: var(--card);
+  border: 1px solid var(--line); border-radius: 16px; padding: 16px;
+  box-shadow: 0 6px 20px rgba(0,0,0,.25);
+}
+.panel h2 { margin: 0 0 12px; font-size: 1rem; color: var(--muted); font-weight: 600; letter-spacing: .4px; text-transform: uppercase; }
+/* Wide screens: controls and colours go in side columns next to the board. */
+@media (min-width: 1000px) {
+  .app {
+    grid-template-columns: auto 340px;
+    grid-template-areas: "play controls" "play colors" "play score";
+    align-items: start; justify-items: stretch;
+  }
+  .play { justify-self: center; }
+}
+
+/* ---------- controls ---------- */
+/* A labelled row of controls inside the settings card. */
+.row { display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
+.row:last-child { margin-bottom: 0; }
+.label { font-size: .8rem; color: var(--muted); }
+/* Segmented button group (like a radio toggle). aria-pressed="true" marks the chosen button. */
+.seg { display: flex; gap: 4px; padding: 4px; background: #0d1526; border-radius: 12px; border: 1px solid var(--line); }
+.seg button {
+  flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: transparent;
+  color: var(--muted); font: inherit; font-weight: 600; cursor: pointer;
+}
+.seg button[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.btns { display: flex; gap: 8px; }
+/* Buttons: solid by default, '.alt' = outlined. */
+.btn {
+  flex: 1; min-height: 46px; border-radius: 12px; border: 1px solid var(--accent);
+  background: var(--accent); color: #fff; font: inherit; font-weight: 700; cursor: pointer;
+}
+.btn.alt { background: transparent; color: var(--text); border-color: var(--line); }
+.btn:active, .seg button:active { transform: scale(.97); }
+/* Makes the HTML [hidden] attribute always win over display rules (used to show/hide overlays and buttons from JavaScript). */
+[hidden] { display: none !important; }
+
+/* ---------- play area ---------- */
+/* The play area: status text, the board, and the Play again button. */
+.play { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 100%; }
+/* The 'Your turn' / winner message, with a coloured dot (.dot) for the player. */
+.status {
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 10px;
+  min-height: 48px; font-size: 1.15rem; font-weight: 700; text-align: center;
+}
+.dot { display: inline-block; width: 1.05em; height: 1.05em; border-radius: 50%; margin-right: 8px; vertical-align: -.18em; box-shadow: inset 0 -2px 3px rgba(0,0,0,.3); }
+.dot.p1 { background: var(--c1); } .dot.p2 { background: var(--c2); }
+#again { flex: none; padding: 0 18px; min-height: 40px; }
+
+/* Board geometry is built from --step so everything scales together. */
+.board-area { width: calc(var(--step) * 7 + var(--pad) * 2); user-select: none; -webkit-user-select: none; }
+/* The translucent preview disc that hovers above the column you're about to drop in. */
+.ghost-row { position: relative; height: calc(var(--step) * .95); }
+.ghost { top: calc(var(--step) * .05); opacity: .85; transition: left .12s ease, opacity .15s; pointer-events: none;
+         left: calc(var(--pad) + var(--gcol) * var(--step) + (var(--step) - var(--d)) / 2); }
+.ghost.off { opacity: 0; }
+/* Blue board frame. */
+.wrap { background: var(--board); border-radius: 20px; padding: var(--pad); box-shadow: 0 14px 34px rgba(0,0,0,.5), 0 0 0 3px var(--board-dark); }
+/* The invisible click/tap area over the 7 columns (JavaScript works out the column from the x position). */
+.stage { position: relative; width: calc(var(--step) * 7); height: calc(var(--step) * 6); cursor: pointer; outline: none; }
+.stage:focus-visible { outline: 3px solid #fff; outline-offset: 6px; border-radius: 10px; }
+/* The blue grid with round 'holes' (.tile) that the discs fall behind. */
+.frame { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(7, var(--step)); pointer-events: none; }
+.tile {
+  width: var(--step); height: var(--step);
+  background: radial-gradient(circle at center,
+    transparent calc(var(--d) / 2 - 1px),
+    rgba(0,0,0,.4) calc(var(--d) / 2),
+    var(--board) calc(var(--d) / 2 + 3px));
+}
+/* Layer holding the falling discs. */
+.discs { position: absolute; inset: 0; }
+
+/* Discs: '.coin' draws the circle; '.disc' adds the falling animation (see @keyframes fall); '.win' makes winners glow. */
+/* disc / coin look */
+.coin {
+  position: absolute; width: var(--d); height: var(--d); border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%,
+    color-mix(in srgb, var(--c) 55%, #fff) 0%, var(--c) 45%,
+    color-mix(in srgb, var(--c) 70%, #000) 100%);
+}
+.coin::after { content: ""; position: absolute; inset: 16%; border-radius: 50%; border: max(2px, calc(var(--d) * .05)) solid rgba(0,0,0,.18); }
+.coin.p1 { --c: var(--c1); } .coin.p2 { --c: var(--c2); }
+.disc {
+  --from: calc(var(--step) * -1 * (var(--row) + 1.1));
+  left: calc(var(--col) * var(--step) + (var(--step) - var(--d)) / 2);
+  top:  calc(var(--row) * var(--step) + (var(--step) - var(--d)) / 2);
+  animation: fall var(--dur) both;
+}
+.disc.win { animation: glow .7s ease-in-out infinite alternate; }
+.disc.win::after { border-color: #fff; border-width: max(3px, calc(var(--d) * .08)); }
+/* Disc drops from above the board to its row. --row, --col and --dur are set from JavaScript. */
+@keyframes fall {
+  0%   { transform: translateY(var(--from)); animation-timing-function: cubic-bezier(.55,0,1,.45); }
+  72%  { transform: translateY(0); animation-timing-function: ease-out; }
+  85%  { transform: translateY(calc(var(--step) * -.09)); animation-timing-function: ease-in; }
+  100% { transform: translateY(0); }
+}
+@keyframes glow { from { filter: brightness(1); } to { filter: brightness(1.4); } }
+
+/* ---------- color picker ---------- */
+/* Colour swatches for each player. */
+.picker { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+.picker:last-child { margin-bottom: 0; }
+.picker .who { min-width: 92px; font-weight: 600; display: flex; align-items: center; }
+.swatches { display: flex; gap: 8px; flex-wrap: wrap; }
+.swatch { width: 38px; height: 38px; border-radius: 50%; border: 3px solid transparent; cursor: pointer; padding: 0; box-shadow: inset 0 -3px 5px rgba(0,0,0,.3); }
+.swatch[aria-pressed="true"] { border-color: #fff; transform: scale(1.1); }
+
+/* ---------- scoreboard ---------- */
+/* Scoreboard tiles; they wrap automatically to fit the width. */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(84px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.stat { background: #0d1526; border: 1px solid var(--line); border-radius: 12px; padding: 10px 6px; text-align: center; }
+.stat b { display: block; font-size: 1.5rem; }
+.stat span { font-size: .75rem; color: var(--muted); }
+.hint { text-align: center; color: var(--muted); font-size: .8rem; margin-top: 18px; }
+/* Respect people who turn off animations in their device settings. */
+@media (prefers-reduced-motion: reduce) { .disc.win { animation: none; } }
+
+/* ---------- "Back to games" link ----------
+   Sits at the very top of every game. The link target is set in index.html (look for class="back-link").
+   It is at least 44px tall so it is easy to tap on a phone. The nav max-width matches the game's own .app width so the button lines up with the content. */
+.back-nav { width: 100%; max-width: 1000px; margin: 0 auto 6px; }
+.back-link {
+  display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px 0 10px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--text);
+  font-weight: 600; font-size: .95rem; text-decoration: none;
+}
+.back-link:hover { border-color: var(--accent); }
+.back-link:active { transform: scale(.97); }
+.back-link:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
